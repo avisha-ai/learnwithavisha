@@ -1,6 +1,9 @@
 """
 LearnWithAvisha · Plant Mysteries · S1 · E4 — Tubes or Shell? Which Fluid Goes Where
 Video generation pipeline: Kokoro TTS narration + programmatic animation + moviepy assembly
+EP05 TEMPLATE: the EP04 pipeline with the light studio look from palette.py (oat backdrop,
+brushed steel, copper tubes, dark text, tag pills). Scenes, numbers and words are still EP04
+until EP05 is written; only the look changed.
 
 Run from the learnwithavisha folder:
     cd ~/Documents/Avisha/learnwithavisha
@@ -58,6 +61,8 @@ except ImportError:
     sys.exit("kokoro-onnx / soundfile not found — run:\n"
              "  .venv/bin/pip install kokoro-onnx soundfile")
 
+import palette as pal     # light studio look from EP05: oat backdrop, brushed steel, copper
+
 # ffmpeg lives only in the micromamba manim env on this Mac
 ROOT = Path(__file__).resolve().parent.parent   # repo root (this file lives in pipeline/)
 _MAMBA_BIN = ROOT / ".micromamba/root/envs/manim/bin"
@@ -66,7 +71,7 @@ if not shutil.which("ffmpeg") and (_MAMBA_BIN / "ffmpeg").exists():
 
 W, H = 1080, 1920
 FPS  = 30
-BG   = (18, 20, 28)
+BG   = pal.BACKDROP
 # Kokoro voice — same provider and voice Isha (Nim-Isha) uses
 KOKORO_VOICE = "af_heart"
 KOKORO_SPEED = 0.95   # slightly slower for educational pacing
@@ -87,10 +92,32 @@ OUT.mkdir(exist_ok=True)
 TTS_CACHE = OUT / "tts_cache"
 TTS_CACHE.mkdir(exist_ok=True)
 
-HOT, COLD = (235,70,60), (70,140,240)
-HOT_BG, COLD_BG = (60,16,16), (14,26,64)
-YELLOW, GREY, WHITE = (255,215,60), (185,190,200), (255,255,255)
-WALL = (150,150,155)
+# names kept from the dark look so the scene code reads the same; on the oat backdrop the
+# "white" text is dark ink and the hot / cold colours are their text-safe inks
+HOT, COLD = pal.HOT_INK, pal.COLD_INK
+HOT_BG, COLD_BG = pal.HOT_LANE, pal.COLD_LANE
+YELLOW, GREY, WHITE = pal.HILITE, pal.MUTED, pal.INK
+WALL = pal.STEEL_LO
+CARD, CARD_EDGE = pal.CARD, pal.CARD_EDGE
+
+def tag_pill(draw, cx, cy, text, colour, size=40):
+    """Rounded equipment tag: pastel pill (tint of the tag colour) with dark same-hue bold text."""
+    f = get_font(size, True)
+    w = draw.textlength(text, font=f)
+    h = int(size * 0.9)
+    draw.rounded_rectangle([cx-w/2-size*0.6, cy-h, cx+w/2+size*0.6, cy+h], radius=h,
+                           fill=pal.pastel(colour), outline=pal.mix(colour, pal.CARD, 0.45), width=3)
+    draw.text((cx, cy), text, font=f, fill=pal.pastel_ink(colour), anchor="mm")
+
+def floor_shadow(img, box, strength=0.35):
+    """Soft contact shadow (blurred ellipse) under a vessel, box = x0, y0, x1, y1."""
+    from PIL import ImageFilter
+    x0, y0, x1, y1 = box
+    pad = 40
+    m = Image.new("L", (x1-x0+2*pad, y1-y0+2*pad), 0)
+    ImageDraw.Draw(m).ellipse([pad, pad, pad+x1-x0, pad+y1-y0], fill=int(255*strength))
+    m = m.filter(ImageFilter.GaussianBlur(18))
+    img.paste(Image.new("RGB", m.size, pal.SHADOW), (x0-pad, y0-pad), m)
 
 # ── fonts (Mac paths first, Linux fallback) ───────────────────────────────────
 _font_cache = {}
@@ -174,7 +201,7 @@ def draw_schematic(draw, counter=False, hot_out=51, cold_out=49, y0=SCH_Y0,
     draw.rectangle([x0,h_top,x1,h_bot], fill=HOT_BG)
     draw.rectangle([x0,c_top,x1,c_bot], fill=COLD_BG)
     draw.rectangle([x0,h_bot,x1,c_top], fill=YELLOW if wall_hi else WALL)
-    draw.rectangle([x0,h_top,x1,c_bot], outline=(210,210,215), width=4)
+    draw.rectangle([x0,h_top,x1,c_bot], outline=pal.STEEL_LO, width=4)
     hy, cy = (h_top+h_bot)//2, (c_top+c_bot)//2
     for ax in (360, 540, 720):
         _arrow(draw, ax, hy, HOT, True)
@@ -207,7 +234,7 @@ def _georgia(size):
 
 _wm_cache = {}
 def _wordmark():
-    """Ring + italic LWA monogram + 'LearnWithAvisha', solid white so it reads at phone size."""
+    """Ring + italic LWA monogram + 'LearnWithAvisha', solid ink (WHITE = dark ink in this look) so it reads at phone size."""
     if "wm" not in _wm_cache:
         f_mono, f_word = _georgia(26), _georgia(46)
         tmp = ImageDraw.Draw(Image.new("L", (1,1)))
@@ -238,7 +265,7 @@ def wordmark_alpha(t_abs, fade=0.2):
 # Side view: channel heads, tubesheets, a cylindrical shell with a cutaway
 # window onto the tube bundle, and four flanged nozzles. The middle tube is the
 # one that later becomes the hot lane of the schematic.
-METAL = (118,124,136)
+METAL = pal.STEEL
 SHELL_BOX = (226,640,854,1000)
 WINDOW = (270,670,810,970)
 TUBE_YS = (724,772,820,868,916)
@@ -247,22 +274,42 @@ MID_TUBE = (WINDOW[0], 820-TUBE_H//2, WINDOW[2], 820+TUBE_H//2)
 SHELL_NOZ = (300, 780)          # x centres of the shell-side nozzles
 HOT_IN_X, HOT_OUT_X = 140, 935  # x centres of the channel-head nozzles
 
-def _metal(img, box, mask_fn, base=METAL):
-    """Paste a top-lit vertical gradient through a shape mask (reads as a cylinder)."""
+def _metal_ramp(base):
+    """(shadow, highlight) for a metal colour: copper gets warm stops, everything else steel."""
+    if base == pal.COPPER:
+        return pal.COPPER_LO, pal.COPPER_HI
+    return pal.mix(base, pal.STEEL_LO, 0.75), pal.mix(base, pal.STEEL_HI, 0.85)
+
+def _metal(img, box, mask_fn, base=METAL, vertical=False):
+    """Paste a top-lit brushed-metal gradient through a shape mask (reads as a cylinder):
+    shadow → bright band a third of the way in → body → shadow, plus faint brush streaks
+    along the axis and, on copper, a thin highlight line. vertical=True for upright pipes."""
     x0,y0,x1,y1 = box; w,h = x1-x0, y1-y0
+    lo, hi = _metal_ramp(base)
+    n = w if vertical else h
+    rng = np.random.default_rng(n * 7919 + (w if not vertical else h))   # same streaks every frame
+    streak = rng.normal(0, 4.0, n)
+    rows = []
+    for i in range(n):
+        u = i / max(1, n-1)
+        k = math.cos((u-0.32)*math.pi)                        # 1 at the bright band, < 0 at the far edge
+        c = pal.mix(base, hi, k) if k >= 0 else pal.mix(base, lo, -k)
+        rows.append(tuple(max(0, min(255, int(v+streak[i]))) for v in c))
+    if base == pal.COPPER and n >= 12:                        # polished highlight line
+        j = int(0.30*(n-1))
+        rows[j] = rows[j+1] = pal.mix(pal.COPPER_HI, (255,255,255), 0.35)
     grad = Image.new("RGB", (w,h)); gd = ImageDraw.Draw(grad)
-    for i in range(h):
-        k = max(0.38, 0.5+0.5*math.cos((i/max(1,h-1)-0.32)*math.pi))
-        gd.line([(0,i),(w,i)], fill=tuple(int(c*k) for c in base))
+    for i, c in enumerate(rows):
+        gd.line([(i,0),(i,h)] if vertical else [(0,i),(w,i)], fill=c)
     mask = Image.new("L", (w,h), 0); mask_fn(ImageDraw.Draw(mask), w, h)
     img.paste(grad, (x0,y0), mask)
 
 def _nozzle(img, cx, y_from, y_to, top):
     """Flanged nozzle from y_from (vessel side) to y_to (open end)."""
     a, b = sorted((y_from, y_to))
-    _metal(img, (cx-28,a,cx+28,b), lambda d,w,h: d.rectangle([0,0,w,h], fill=255))
+    _metal(img, (cx-28,a,cx+28,b), lambda d,w,h: d.rectangle([0,0,w,h], fill=255), vertical=True)
     fy = y_to-8 if top else y_to-8
-    _metal(img, (cx-42,fy,cx+42,fy+16), lambda d,w,h: d.rectangle([0,0,w,h], fill=255), (150,155,165))
+    _metal(img, (cx-42,fy,cx+42,fy+16), lambda d,w,h: d.rectangle([0,0,w,h], fill=255), pal.STEEL_HI)
 
 _illus_cache = {}
 def _illustration_base(counter):
@@ -270,13 +317,14 @@ def _illustration_base(counter):
         return _illus_cache[counter].copy()
     img, draw = canvas()
     full = lambda d,w,h: d.rectangle([0,0,w,h], fill=255)
+    floor_shadow(img, (110,985,970,1045))      # soft contact shadow under the exchanger
     # channel heads (bonnets) with rounded outer ends
-    _metal(img, (90,680,210,960), lambda d,w,h: (d.ellipse([0,0,160,h], fill=255), d.rectangle([80,0,w,h], fill=255)), (128,104,104))
-    _metal(img, (870,680,990,960), lambda d,w,h: (d.ellipse([w-160,0,w,h], fill=255), d.rectangle([0,0,w-80,h], fill=255)), (128,104,104))
+    _metal(img, (90,680,210,960), lambda d,w,h: (d.ellipse([0,0,160,h], fill=255), d.rectangle([80,0,w,h], fill=255)), pal.COPPER)
+    _metal(img, (870,680,990,960), lambda d,w,h: (d.ellipse([w-160,0,w,h], fill=255), d.rectangle([0,0,w-80,h], fill=255)), pal.COPPER)
     # shell body and tubesheets
     _metal(img, SHELL_BOX, full)
     for x in (210, 854):
-        _metal(img, (x,624,x+16,1016), full, (165,170,180))
+        _metal(img, (x,624,x+16,1016), full, pal.STEEL_HI)
     # nozzles: tube side on the heads, shell side on the shell
     _nozzle(img, HOT_IN_X, 690, 592, True)
     _nozzle(img, HOT_OUT_X, 950, 1048, False)
@@ -286,9 +334,9 @@ def _illustration_base(counter):
     draw = ImageDraw.Draw(img)
     # cutaway window onto the bundle
     wx0,wy0,wx1,wy1 = WINDOW
-    draw.rectangle(WINDOW, fill=COLD_BG, outline=(40,44,56), width=4)
+    draw.rectangle(WINDOW, fill=COLD_BG, outline=pal.RULE, width=4)
     for y in TUBE_YS:
-        draw.rectangle([wx0,y-TUBE_H//2-TUBE_WALL,wx1,y+TUBE_H//2+TUBE_WALL], fill=WALL)
+        draw.rectangle([wx0,y-TUBE_H//2-TUBE_WALL,wx1,y+TUBE_H//2+TUBE_WALL], fill=pal.COPPER)   # copper tube wall
         draw.rectangle([wx0,y-TUBE_H//2,wx1,y+TUBE_H//2], fill=HOT_BG)
         for ax in (380, 660):
             _arrow(draw, ax, y, HOT, True, 22, 18)
@@ -331,7 +379,7 @@ def _wall_inset(img, draw):
     sd.rectangle([0,0,2*r,r-22], fill=HOT_BG)
     sd.rectangle([0,r-22,2*r,r+22], fill=YELLOW)
     sd.text((r,r-80), "HOT", font=get_font(44,True), fill=HOT, anchor="mm")
-    sd.text((r,r+80), "COLD", font=get_font(44,True), fill=(150,190,255), anchor="mm")
+    sd.text((r,r+80), "COLD", font=get_font(44,True), fill=COLD, anchor="mm")
     for dx in (-70, 70):
         sd.line([(r+dx,r-60),(r+dx,r+40)], fill=WHITE, width=6)
         sd.polygon([(r+dx-14,r+34),(r+dx+14,r+34),(r+dx,r+58)], fill=WHITE)
@@ -352,7 +400,7 @@ def _skeleton(u):
     wall = lerp((MID_TUBE[0], MID_TUBE[1]-TUBE_WALL, MID_TUBE[2], MID_TUBE[3]+TUBE_WALL),
                 (40, y0+220, 1040, y0+246))
     hot = lerp(MID_TUBE, (40, y0, 1040, y0+220))
-    draw.rectangle(cold, fill=COLD_BG, outline=(210,210,215), width=4)
+    draw.rectangle(cold, fill=COLD_BG, outline=pal.STEEL_LO, width=4)
     draw.rectangle(wall, fill=WALL)
     draw.rectangle(hot, fill=HOT_BG)
     return img
@@ -363,8 +411,8 @@ def _skeleton(u):
 # bottom. Shell nozzles sit outside the first and last baffle, as in the 3D (±2.4).
 BAFFLE_X2D = (339, 468, 596, 725)
 WIN_H = 66                       # baffle window height in the cutaway (≈ the 3D's cut)
-PLATE = (190,195,205)
-FLOW_C = (150,190,255)
+PLATE = pal.STEEL
+FLOW_C = pal.FLOW_LINE
 TUBE_GAPS = (748, 796, 844, 892)
 
 def _plate_span(i):
@@ -375,7 +423,7 @@ def _plate_span(i):
 def _window(img, draw, plates_k=0.0, sag=0.0, hi_plates=False):
     """Redraw the cutaway: tubes (optionally sagging between the tubesheets) and baffles."""
     wx0,wy0,wx1,wy1 = WINDOW
-    draw.rectangle(WINDOW, fill=COLD_BG, outline=(40,44,56), width=4)
+    draw.rectangle(WINDOW, fill=COLD_BG, outline=pal.RULE, width=4)
     if plates_k > 0:
         col = tuple(int(BG[j]+(PLATE[j]-BG[j])*plates_k) for j in range(3))
         for i, x in enumerate(BAFFLE_X2D):
@@ -387,7 +435,7 @@ def _window(img, draw, plates_k=0.0, sag=0.0, hi_plates=False):
         pts = [(x, y+sag*math.sin(math.pi*(x-wx0)/(wx1-wx0))) for x in range(wx0, wx1+1, 12)]
         top = [(x, yy-TUBE_H//2-TUBE_WALL) for x, yy in pts]
         bot = [(x, yy+TUBE_H//2+TUBE_WALL) for x, yy in reversed(pts)]
-        draw.polygon(top+bot, fill=WALL)
+        draw.polygon(top+bot, fill=pal.COPPER)   # copper tube wall
         top = [(x, yy-TUBE_H//2) for x, yy in pts]
         bot = [(x, yy+TUBE_H//2) for x, yy in reversed(pts)]
         draw.polygon(top+bot, fill=HOT_BG)
@@ -438,15 +486,15 @@ T_RATIO = _t_ug27(SHELL_D) / _t_ug27(TUBE_D)        # same 31.5
 assert abs(D_RATIO-31.5) < 0.05 and abs(T_RATIO-D_RATIO) < 1e-9
 assert abs(_t_ug27(TUBE_D)-0.28) < 0.01 and abs(_t_ug27(SHELL_D)-8.85) < 0.01
 
-DIRTY = (150,100,55)        # dirty fluid / deposit (same family as the 3D's scale colour)
-ALLOY = (214,178,92)        # costly alloy tubes
-CARBON = (118,124,136)      # plain carbon steel (= METAL)
+DIRTY = pal.DIRTY             # dirty fluid / deposit (same family as the 3D's scale colour)
+ALLOY = pal.ALLOY_INK         # costly alloy tubes
+CARBON = pal.STEEL_LO     # plain carbon steel (darker than the stainless METAL)
 
-def draw_box(draw, y_top, lines, size=52, colour=(255,230,140)):
+def draw_box(draw, y_top, lines, size=52, colour=WHITE):
     f = get_font(size, True)
     lh = int(f.size*1.25)
     h = lh*len(lines) + 40
-    draw.rounded_rectangle([50,y_top,W-50,y_top+h], radius=18, fill=(30,34,50), outline=YELLOW, width=4)
+    draw.rounded_rectangle([50,y_top,W-50,y_top+h], radius=18, fill=CARD, outline=YELLOW, width=4)
     for i, line in enumerate(lines):
         draw.text((W//2, y_top+20+lh//2+i*lh), line, font=f, fill=colour, anchor="mm")
     return y_top+h
@@ -454,14 +502,15 @@ def draw_box(draw, y_top, lines, size=52, colour=(255,230,140)):
 def _badge(draw, y, text, colour):
     f = get_font(60, True)
     w = draw.textlength(text, font=f)
+    # pastel tag pill, dark same-hue text (checked in contrast_check.mjs)
     draw.rounded_rectangle([W//2-w/2-34, y-50, W//2+w/2+34, y+50], radius=50,
-                           fill=(30,34,50), outline=colour, width=5)
-    draw.text((W//2, y), text, font=f, fill=colour, anchor="mm")
+                           fill=pal.pastel(colour), outline=pal.mix(colour, pal.CARD, 0.45), width=4)
+    draw.text((W//2, y), text, font=f, fill=pal.pastel_ink(colour), anchor="mm")
 
 def _fluid_chip(draw, cx, cy, name, colour):
     f = get_font(46, True)
     w = draw.textlength(name, font=f)
-    draw.rounded_rectangle([cx-w/2-30, cy-46, cx+w/2+30, cy+46], radius=46, fill=(30,34,50),
+    draw.rounded_rectangle([cx-w/2-30, cy-46, cx+w/2+30, cy+46], radius=46, fill=CARD,
                            outline=colour, width=5)
     draw.text((cx, cy), name, font=f, fill=colour, anchor="mm")
 
@@ -502,7 +551,7 @@ def render_b(t, m, dur):
     # the shell side: a bundle cross-section, gaps between tubes hard to reach
     if len(m) > 1 and t >= m[1] + 1.5:
         cx, cy, R = W//2, 1150, 230
-        draw.ellipse([cx-R, cy-R, cx+R, cy+R], fill=COLD_BG, outline=(210,210,215), width=6)
+        draw.ellipse([cx-R, cy-R, cx+R, cy+R], fill=COLD_BG, outline=pal.STEEL_LO, width=6)
         for i in range(-4, 5):
             for j in range(-4, 5):
                 px, py = cx + i*48 + (24 if j % 2 else 0), cy + j*42
@@ -574,7 +623,7 @@ def render_f(t, m, dur):
     img, draw = canvas()
     draw.text((W//2, 220), "From sensors plants already have", font=get_font(54,True), fill=WHITE, anchor="mm")
     x0, x1, y0, y1 = 120, 960, 380, 1160
-    draw.rounded_rectangle([x0-50, y0-60, x1+50, y1+90], radius=26, fill=(26,30,44), outline=(70,76,96), width=4)
+    draw.rounded_rectangle([x0-50, y0-60, x1+50, y1+90], radius=26, fill=CARD, outline=CARD_EDGE, width=4)
     draw.line([(x0, y1), (x1, y1)], fill=GREY, width=3)
     draw.line([(x0, y0), (x0, y1)], fill=GREY, width=3)
     draw.text((x0+20, y0-20), "pressure drop", font=get_font(38,True), fill=GREY, anchor="lm")
@@ -616,7 +665,7 @@ def render_g(t, m, dur):
 def render_h(t, m, dur):
     img, draw = canvas()
     cy = 700
-    draw.rounded_rectangle([90,cy-220,990,cy+220], radius=80, fill=COLD_BG, outline=(210,210,215), width=6)
+    draw.rounded_rectangle([90,cy-220,990,cy+220], radius=80, fill=COLD_BG, outline=pal.STEEL_LO, width=6)
     draw.rectangle([90,cy-50,990,cy+50], fill=HOT_BG, outline=WALL, width=10)
     k = _ease(t/2.0)
     for i in range(int(9*k)):                            # bubbles rising in the shell
