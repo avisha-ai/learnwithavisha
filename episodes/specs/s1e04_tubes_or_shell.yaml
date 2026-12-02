@@ -1,0 +1,16 @@
+# EP04 — Tubes or Shell? Which Fluid Goes Where (spec; the render robot uses pipeline/ep04_v2_pipeline.py)
+episode: 4
+slug: lwa_s1e04_tubes_or_shell
+module: shell-and-tube heat exchanger
+opening_question: Which fluid goes inside the tubes?  # ← EP03's closing question
+closing_question: What happens when the fluid in the shell starts to boil?  # → EP05 The Kettle Reboiler
+rules_shown: [dirty → tubes, corrosive → tubes, high pressure → tubes, thick or slow → shell]
+numbers:  # illustrative worked example, wall for pressure only (no corrosion allowance or minimum gauge)
+  wall_ratio: about 30x  # ASME VIII-1 UG-27 t = P·R/(S·E − 0.6P), P 4 MPa, S 138 MPa, E 1; shell 600 mm → 8.85 mm, tube 19.05 mm → 0.28 mm; ratio 31.5
+3d: baffles in place throughout; tube-side deposit grows from the hook's "foul faster" line and is cleaned out after "a straight tube can be cleaned" (hx3d clean_at)
+references:
+  - NPTEL, Process Design of Heat Exchangers (shell-and-tube, fluid allocation)
+  - LibreTexts Engineering, heat exchangers (shell-and-tube construction)
+  - Sinnott, Coulson & Richardson's Chemical Engineering Vol 6 (fluid allocation, shell or tubes)
+  - Kern, Process Heat Transfer
+  - ASME BPVC Section VIII Div 1, UG-27 (wall thickness under internal pressure)

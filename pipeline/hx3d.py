@@ -39,6 +39,11 @@ FFMPEG = shutil.which("ffmpeg") or str(_MAMBA_BIN / "ffmpeg")
 PANEL_W, PANEL_H = 960, 1080      # right half of the 1920x1080 frame
 FPS = 30
 FOUL_FADE = 3.5        # seconds for clean tubes to turn fouled after --foul-at
+CLEAN_FADE = 2.0       # EP04: seconds for the tube-side deposit to clear after clean_at
+# EP04 (clean_at): status lines name the tube side instead of U (no numbers on the 3D)
+TUBE_DIRTY_TXT = "Dirty fluid: inside the tubes"
+TUBE_FOULED_TXT = "Deposit builds up inside the tubes"
+TUBE_CLEAN_TXT = "Straight tubes: brushed or jetted clean"
 BAFFLE_FADE = 1.0      # seconds for the baffles to fade in / out at a --baffles-at switch
 # baffle episodes (--baffles-at / switches) draw the baffles as solid plates so they read from the
 # camera even near edge-on; EP01/EP02 (no baffle option) keep the old faint discs
@@ -356,7 +361,10 @@ def fouling_at(state, t):
     """0 = clean, 1 = fouled, at time t."""
     if state["foul_at"] is None:
         return 1.0 if state["fouling"] else 0.0
-    return min(1.0, max(0.0, (t - state["foul_at"]) / FOUL_FADE))
+    k = min(1.0, max(0.0, (t - state["foul_at"]) / FOUL_FADE))
+    if state.get("clean_at") is not None and t >= state["clean_at"]:   # EP04 cleaning moment
+        k *= 1 - min(1.0, (t - state["clean_at"]) / CLEAN_FADE)
+    return k
 
 def baffle_events(baffles_at):
     """baffles_at: None (baffles always there, EP01/EP02), a time (none until then, then they
@@ -383,9 +391,12 @@ def baffles_k(state, t):
 BAFFLES_TXT = ("Baffles: zig-zag across the tubes", "Baffles: zig-zag across the tubes")
 NO_BAFFLES_TXT = ("No baffles: straight along the tubes, slow", "No baffles: straight along the tubes, slow")
 
-def build(size, fouling, mode, flip_at, foul_at=None, temps=None, duration=30.0, baffles_at=None):
+def build(size, fouling, mode, flip_at, foul_at=None, temps=None, duration=30.0, baffles_at=None,
+          clean_at=None):
     """temps: dict(hot_in, cold_in, outlets=[(t, hot out, cold out), ...]) for the nozzle labels.
-    baffles_at: see baffle_events (None = baffles always there, as before)."""
+    baffles_at: see baffle_events (None = baffles always there, as before).
+    clean_at: EP04, with foul_at: the tube-side deposit clears from this time (s) and the status
+    line names the tube side instead of U (None = EP01–EP03 unchanged)."""
     # everything is laid out from the render size, so text and particles look the same at any size
     w, h = size[0] * SUPERSAMPLE, size[1] * SUPERSAMPLE
     p = pv.Plotter(off_screen=True, window_size=(w, h))
@@ -436,7 +447,8 @@ def build(size, fouling, mode, flip_at, foul_at=None, temps=None, duration=30.0,
     state = dict(p=p, ex=ex, flow=flow, labels=labels, caption=caption, temps=temps,
                  duration=duration, mode=mode, flip_at=flip_at,
                  fouling=fouling or foul_at is not None, foul_at=foul_at, status=status, note=note,
-                 unicode_ok=unicode_ok, baffles=baffle_events(baffles_at), bstatus=bstatus)
+                 unicode_ok=unicode_ok, baffles=baffle_events(baffles_at), bstatus=bstatus,
+                 clean_at=clean_at)
     return state
 
 def _font_file(actor, bold):
@@ -451,6 +463,12 @@ def _font_file(actor, bold):
 
 def status_at(state, t):
     """(text, colour, fouled) for the clean / fouled status line at time t."""
+    if state.get("clean_at") is not None:          # EP04: dirty fluid → deposit → cleaned
+        if t >= state["clean_at"]:
+            return TUBE_CLEAN_TXT, WHITE, False
+        if t >= state["foul_at"]:
+            return TUBE_FOULED_TXT, DEPOSIT_TXT, True
+        return TUBE_DIRTY_TXT, WHITE, False
     fouled = state["foul_at"] is None or t >= state["foul_at"]
     text = (FOULED_TXT if fouled else CLEAN_TXT)[0 if state["unicode_ok"] else 1]
     return text, (DEPOSIT_TXT if fouled else WHITE), fouled
@@ -505,8 +523,9 @@ def frame_at(state, t, dt):
 
 # ── output ───────────────────────────────────────────────────────────────────
 def render_video(out, duration, size=(PANEL_W, PANEL_H), fps=FPS, fouling=False,
-                 mode="counter", flip_at=None, foul_at=None, temps=None, baffles_at=None):
-    state = build(size, fouling, mode, flip_at, foul_at, temps, duration, baffles_at)
+                 mode="counter", flip_at=None, foul_at=None, temps=None, baffles_at=None,
+                 clean_at=None):
+    state = build(size, fouling, mode, flip_at, foul_at, temps, duration, baffles_at, clean_at)
     n = int(math.ceil(duration * fps))
     first = frame_at(state, 0.0, 0.0)
     fh, fw = first.shape[:2]

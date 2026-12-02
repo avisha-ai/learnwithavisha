@@ -173,11 +173,21 @@ jobs:
         run: |
           git config user.name  "LWA render robot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/media site/static/captions site/public pipeline
-          git status --short
-          if git diff --cached --quiet; then echo "nothing new to commit"; exit 0; fi
-          git commit -m "render robot: ${{ steps.ep.outputs.ep }} web files (run ${{ github.run_id }})"
-          git push        # GITHUB_TOKEN pushes do not start another workflow run, so no loop
+          # sync before push: the site robot may have pushed to this branch during the ~25 min render.
+          # Move onto the branch tip keeping our files, stage only the robot's outputs (so nothing the
+          # site robot pushed is undone), commit and push; retry if the branch moved again.
+          for i in 1 2 3; do
+            git fetch origin "${{ github.ref_name }}"
+            git reset --mixed FETCH_HEAD
+            git add site/media site/static/captions site/public pipeline
+            git status --short
+            if git diff --cached --quiet; then echo "nothing new to commit"; exit 0; fi
+            git commit -m "render robot: ${{ steps.ep.outputs.ep }} web files (run ${{ github.run_id }})"
+            # GITHUB_TOKEN pushes do not start another workflow run, so no loop
+            if git push origin "HEAD:${{ github.ref_name }}"; then exit 0; fi
+            echo "push rejected (branch moved), syncing again ($i/3)"; sleep 5
+          done
+          exit 1
 
       - name: Upload all outputs
         if: always() && steps.ep.outputs.skip == '0'
