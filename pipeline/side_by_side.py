@@ -30,11 +30,11 @@ LEFT_TOP = 56                       # band above the 2D for ON PAPER, clear of t
 LEFT_H = FRAME_H - LEFT_TOP         # 2D episode (1080x1920) scaled to 576x1024 below the band
 LEFT_W = round(LEFT_H * 1080 / 1920 / 2) * 2
 LEFT_X = (HALF_W - LEFT_W) // 2     # centred in the left half
-LEFT_BG = "0x%02x%02x%02x" % hx3d.BG   # same dark as the 3D side and the 2D episode itself
+LEFT_BG = "0x%02x%02x%02x" % hx3d.BG   # same oat as the 3D side and the 2D episode itself
 RIGHT_X = HALF_W
 RIGHT_W, RIGHT_H = hx3d.PANEL_W, hx3d.PANEL_H
 assert (RIGHT_W, RIGHT_H) == (HALF_W, FRAME_H), "hx3d.PANEL_W/H must fill the right half"
-DIVIDER_W, DIVIDER_COLOUR = 3, "0x3A4050"   # vertical partition centred on x = 960
+DIVIDER_W, DIVIDER_COLOUR = 3, "0x%02X%02X%02X" % hx3d.pal.CARD_EDGE   # vertical partition centred on x = 960
 TITLE_FADE = 0.5                            # ON PAPER fades in over this long (s)
 TITLE_RAISE, TITLE_SCALE = 20, 0.9          # ON PAPER sits 20 px higher, 10% smaller than IN THE PLANT
 PANEL_FADE = 0.0                            # 3D panel fade-in (s); 0 = visible from the first frame,
