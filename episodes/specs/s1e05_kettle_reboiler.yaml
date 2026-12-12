@@ -1,0 +1,19 @@
+# EP05 — The Kettle Reboiler: When the Shell Side Boils (spec; the render robot uses pipeline/ep05_v2_pipeline.py)
+episode: 5
+slug: lwa_s1e05_kettle_reboiler
+module: shell-and-tube heat exchanger
+opening_question: What happens when the fluid in the shell starts to boil?  # ← EP04's closing question
+closing_question: What happens if one tube bursts?  # → EP06 When a Tube Bursts
+ideas_shown: [bundle low under the liquid, vapour space above, weir keeps the tubes covered, kettle reboiler under a distillation column]
+numbers:  # a property of water, not an illustrative example
+  boil_vs_warm: about 5x  # IAPWS-IF97 at 1.01325 bar: h_fg(100 °C) 2256.5 kJ/kg vs h_f 0.01→100 °C 419.06 kJ/kg; ratio 5.38
+3d: kettle reboiler (hx3d kettle=…): U-tube bundle low in an eccentric enlarged shell, liquid level just above the top tubes, weir past the U-bends, vapour nozzle on top; steam in the tubes and the liquid boiling from frame 0; status lines switch at scene C line 2 (vapour) and scene D (weir); no baffles, no numbers
+references:
+  - NPTEL, Process Design of Heat Exchangers (reboilers and vaporisers)
+  - LibreTexts Engineering, heat exchangers; steam tables (latent heat of water)
+  - Sinnott, Coulson & Richardson's Chemical Engineering Vol 6 (reboilers and vaporisers, kettle reboilers)
+  - Kern, Process Heat Transfer
+  - TEMA Standards (type K shell)
+# rerender 12 Dec: 3D tubes opaque, LIQUID OUT label clear, shorter status line
+# rerender: living plant palette
+# rerender: 3D label nits (STEAM IN, LIQUID OUT)

@@ -129,14 +129,38 @@
     {
       "id": "ep05",
       "num": "05",
-      "title": "Your Kettle Has the Same Problem as a Refinery",
+      "title": "The Kettle Reboiler: When the Shell Side Boils",
       "series": "Heat Exchanger Files",
       "subject": "Heat Transfer",
-      "name": "Your Kettle Has the Same Problem as a Refinery",
-      "index_name": "Your Kettle Has the Same Problem as a Refinery",
-      "teaser": "Nucleate boiling, film boiling, Leidenfrost. The same phase-change physics that ruins a kettle operates at every reboiler in a refinery — and knowing the curve saves equipment.",
-      "index_teaser": "Nucleate boiling, film boiling, Leidenfrost — the same curve that ruins a kettle operates at every reboiler in a plant.",
-      "status": "coming_soon"
+      "name": "The Kettle Reboiler: When the Shell Side Boils",
+      "index_name": "The Kettle Reboiler: When the Shell Side Boils",
+      "teaser": "Some exchangers have a shell far too big for their tubes. That bulge is there because the liquid inside is boiling. Bundle low, space above, a weir at the end: this is how a kettle reboiler boils safely.",
+      "index_teaser": "Why some exchangers have a shell far too big for their tubes: boiling, a vapour space and a weir.",
+      "status": "released",
+      "released": "2026-12-15",
+      "question": "“Some exchangers have a shell far too big for their tubes.<br>Why the bulge?”",
+      "summary": "In a kettle reboiler, steam condenses inside the tubes and the liquid around them boils. Boiling water takes about 5 times the heat of warming it from 0 to 100 °C, and while it boils its temperature stays flat. The tube bundle sits low, under the liquid. The big space above lets liquid drops fall back, so only vapour leaves through the top. At the far end a low wall, the weir, keeps the tubes covered, and liquid that does not boil spills over it and leaves from the bottom. Under a distillation column, the kettle boils the bottom liquid and sends the vapour back up.",
+      "tutor_questions": [
+        {
+          "label": "Why is the shell so much bigger than the bundle?",
+          "q": "Why is a kettle reboiler's shell so much bigger than its tube bundle?"
+        },
+        {
+          "label": "What does the weir do?",
+          "q": "What does the weir in a kettle reboiler do?"
+        },
+        {
+          "label": "Why does the temperature stay flat while boiling?",
+          "q": "Why does the temperature stay flat while a liquid boils?"
+        }
+      ],
+      "video": {
+        "mp4": "media/lwa_s1e05_kettle_reboiler.mp4",
+        "mp4_3d": "media/lwa_s1e05_kettle_reboiler_3d.mp4",
+        "poster_3d": "media/lwa_s1e05_kettle_reboiler_3d_poster.jpg",
+        "poster": "media/lwa_s1e05_kettle_reboiler_poster.jpg",
+        "vtt": "captions/lwa_s1e05_kettle_reboiler.vtt"
+      }
     },
     {
       "series": "Heat Exchanger Files",
