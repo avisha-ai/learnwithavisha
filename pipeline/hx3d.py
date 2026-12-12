@@ -127,10 +127,12 @@ WEIR_T = 0.06
 VAP_X = 0.6                        # vapour outlet on top of the kettle
 LIQ_IN_X = -1.3                    # liquid feed from the column, bottom
 KSADDLE_XS = (-0.3, 2.7)
-KETTLE_SHELL_OPACITY, KETTLE_TUBE_OPACITY, LIQ_OPACITY = 0.24, 0.7, 0.30   # firmer, as the 12 Dec fix
+# tubes opaque: at 0.7 the robot's render (no depth peeling) lost them behind the shell, the
+# liquid and the bubbles (EP05 run 48979176274 showed particles but no bundle)
+KETTLE_SHELL_OPACITY, KETTLE_TUBE_OPACITY, LIQ_OPACITY = 0.24, 1.0, 0.30
 BUB_SPEED = 0.45                   # bubble rise speed (units/s)
 VAP_TIME = 2.5                     # seconds for vapour to drift from the surface to the outlet
-KSTATUS = [(None, "Steam in the tubes, liquid boiling around them"),
+KSTATUS = [(None, "Liquid boils around the steam tubes"),   # longer line ran off the 640 px frame
            ("vent_at", "Vapour leaves the top"),
            ("weir_at", "The weir keeps the tubes covered")]
 
@@ -590,8 +592,14 @@ KETTLE_NAMES = [("hot_in", "STEAM IN", HOT_LABEL), ("hot_out", "CONDENSATE", HOT
                 ("liq_in", "LIQUID IN", COLD_LABEL), ("liq_out", "LIQUID OUT", COLD_OUT_LABEL),
                 ("vap_out", "VAPOUR OUT", COLD_LABEL)]
 
+KETTLE_LABEL_SHIFT = {"liq_out": (0.9, 0.0, -0.1)}   # clear of its own nozzle and the saddle
+
 def _kettle_labels(plotter, ends, size):
-    return [plotter.add_point_labels([ends[key]], [text], font_size=size, bold=True,
+    def at(key):
+        dx, dy, dz = KETTLE_LABEL_SHIFT.get(key, (0, 0, 0))
+        x, y, z = ends[key]
+        return (x + dx, y + dy, z + dz)
+    return [plotter.add_point_labels([at(key)], [text], font_size=size, bold=True,
                                      text_color=rgb(col), shape=None, show_points=False,
                                      justification_horizontal="center", always_visible=True)
             for key, text, col in KETTLE_NAMES]
