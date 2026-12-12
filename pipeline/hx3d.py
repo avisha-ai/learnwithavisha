@@ -24,7 +24,7 @@ Options: --mode counter|parallel  --flip-at SECONDS (parallel → counter)  --fo
 Install (once):  .venv/bin/pip install pyvista
 """
 
-import argparse, math, shutil, subprocess, sys
+import argparse, math, os, shutil, subprocess, sys
 from pathlib import Path
 
 import numpy as np
@@ -74,6 +74,15 @@ FLANGE_R, FLANGE_W, N_BOLTS = 1.14, 0.16, 20
 SADDLE_XS = (-1.2, 1.2)
 TUBE, DEPOSIT = pal.COPPER_HI, pal.DEPOSIT   # dark deposit so the hot particles stand out
 TUBE_OPACITY, DEPOSIT_OPACITY = 0.30, 0.25
+if LIVING_LOOK:
+    # 12 Dec 2026: pale copper at 0.30 and steel at 0.12 almost vanish on the oat backdrop;
+    # deeper copper and a firmer shell so the bundle and the shell read in the plant view
+    TUBE, TUBE_OPACITY, DEPOSIT_OPACITY = pal.COPPER, 0.55, 0.45
+    SHELL_OPACITY, SHELL_OPACITY_BAFFLES = 0.28, 0.22
+# Depth peeling drops every see-through part (shell, tubes, plates, deposit) on the render
+# robot's software GL (Linux, Mesa under Xvfb: EP04 run 47757491876 showed only the opaque
+# parts). Keep it on the Mac, off on Linux; LWA_DEPTH_PEEL=1 / 0 overrides.
+DEPTH_PEEL = os.environ.get("LWA_DEPTH_PEEL", "0" if sys.platform.startswith("linux") else "1") == "1"
 # fouling made visible: a brown sheath on every tube plus collars where the tubes meet the
 # tubesheets, both much thicker than the real 0.08 mm (the panel says so)
 SCALE_COLOUR, SCALE_OPACITY = pal.DEPOSIT, 0.80
@@ -490,12 +499,12 @@ def build(size, fouling, mode, flip_at, foul_at=None, temps=None, duration=30.0,
         except Exception:
             pass
     bold = baffle_events(baffles_at) is not None
-    if bold:
+    if bold and DEPTH_PEEL:
         try:                          # correct see-through ordering of plates, tubes and shell
             p.enable_depth_peeling()
         except Exception:
             pass
-    setup_look(p, depth_peeling=bold)
+    setup_look(p, depth_peeling=bold and DEPTH_PEEL)
     ex = Exchanger(p, fouling=fouling, deposit=fouling or foul_at is not None, bold_baffles=bold)
     flow = Flow(p, ex.tubes, point_size=max(4, round(12 * h / PANEL_H)), bold=bold)
     fs = max(12, int(h / 40))
