@@ -78,7 +78,7 @@ if LIVING_LOOK:
     # 12 Dec 2026: pale copper at 0.30 and steel at 0.12 almost vanish on the oat backdrop;
     # deeper copper and a firmer shell so the bundle and the shell read in the plant view
     TUBE, TUBE_OPACITY, DEPOSIT_OPACITY = pal.COPPER, 0.55, 0.45
-    SHELL_OPACITY, SHELL_OPACITY_BAFFLES = 0.28, 0.22
+    SHELL_OPACITY, SHELL_OPACITY_BAFFLES = 0.38, 0.30   # 12 Dec stronger palette: shell reads as a surface
 # Depth peeling drops every see-through part (shell, tubes, plates, deposit) on the render
 # robot's software GL (Linux, Mesa under Xvfb: EP04 run 47757491876 showed only the opaque
 # parts). Keep it on the Mac, off on Linux; LWA_DEPTH_PEEL=1 / 0 overrides.
@@ -129,7 +129,7 @@ LIQ_IN_X = -1.3                    # liquid feed from the column, bottom
 KSADDLE_XS = (-0.3, 2.7)
 # tubes opaque: at 0.7 the robot's render (no depth peeling) lost them behind the shell, the
 # liquid and the bubbles (EP05 run 48979176274 showed particles but no bundle)
-KETTLE_SHELL_OPACITY, KETTLE_TUBE_OPACITY, LIQ_OPACITY = 0.24, 1.0, 0.30
+KETTLE_SHELL_OPACITY, KETTLE_TUBE_OPACITY, LIQ_OPACITY = 0.40, 1.0, 0.30   # firmer shell (12 Dec palette)
 BUB_SPEED = 0.45                   # bubble rise speed (units/s)
 VAP_TIME = 2.5                     # seconds for vapour to drift from the surface to the outlet
 KSTATUS = [(None, "Liquid boils around the steam tubes"),   # longer line ran off the 640 px frame
@@ -376,12 +376,18 @@ class Exchanger:
                                 height=0.08, resolution=96), "steel", color=rgb(SHEET_METAL))
         # U-tube bundle: each upper tube bends round to the tube below it (bundle is symmetric in z)
         self.tubes = [(y, z) for y, z in tube_centres() if z > 0.05]
+        # built from plain cylinders (as the straight EP04 bundle, which draws on the robot): the
+        # lines_from_points(...).tube() bundle drew nothing at all in runs 48979176274 / 48981132744
         us = []
         for y, z in self.tubes:
             th = np.linspace(0, math.pi, 13)
             pts = [(X0, y, z), (X1, y, z)] + [(X1 + BEND_X * math.sin(a), y, z * math.cos(a)) for a in th[1:-1]]
             pts += [(X1, y, -z), (X0, y, -z)]
-            us.append(pv.lines_from_points(np.array(pts)).tube(radius=TUBE_R, n_sides=16))
+            for a, b in zip(pts[:-1], pts[1:]):
+                a, b = np.array(a, float), np.array(b, float)
+                d = b - a
+                us.append(pv.Cylinder(center=(a + b) / 2, direction=d, radius=TUBE_R,
+                                      height=float(np.linalg.norm(d)) + TUBE_R * 0.6, resolution=16))
         self.bundle = add_part(p, pv.MultiBlock(us).combine(), "copper", color=rgb(TUBE),
                                opacity=KETTLE_TUBE_OPACITY)
         self.deposit = None
@@ -592,7 +598,8 @@ KETTLE_NAMES = [("hot_in", "STEAM IN", HOT_LABEL), ("hot_out", "CONDENSATE", HOT
                 ("liq_in", "LIQUID IN", COLD_LABEL), ("liq_out", "LIQUID OUT", COLD_OUT_LABEL),
                 ("vap_out", "VAPOUR OUT", COLD_LABEL)]
 
-KETTLE_LABEL_SHIFT = {"liq_out": (0.9, 0.0, -0.1)}   # clear of its own nozzle and the saddle
+KETTLE_LABEL_SHIFT = {"liq_out": (0.9, 0.0, -0.1),   # clear of its own nozzle and the saddle
+                      "hot_in": (-0.3, 0.0, 0.35)}   # sat on its pipe at ~50 s (camera swing)
 
 def _kettle_labels(plotter, ends, size):
     def at(key):

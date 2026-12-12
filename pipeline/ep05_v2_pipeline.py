@@ -558,8 +558,8 @@ def _kettle_base():
     draw.rectangle(NECK_WIN, fill=COLD_BG)
     draw.line([(K_WIN[0], LIQ_Y), (WEIR_X0, LIQ_Y)], fill=COLD, width=4)          # liquid surface
     draw.line([(WEIR_X1, POCKET_Y), (K_WIN[2], POCKET_Y)], fill=COLD, width=4)
-    draw.rectangle(K_WIN, outline=pal.RULE, width=4)
-    draw.rectangle(NECK_WIN, outline=pal.RULE, width=4)
+    draw.rectangle(K_WIN, outline=pal.STEEL_LO, width=4)        # 12 Dec: was the faint RULE line
+    draw.rectangle(NECK_WIN, outline=pal.STEEL_LO, width=4)
     # U-tube bundle: copper walls, hot bore
     for wcol, wd in ((pal.COPPER, 24), (HOT_BG, 12)):
         for y in U_ROWS:
@@ -684,7 +684,7 @@ def render_c(t, m, dur):
     later = len(m) > 1 and t >= m[1]
     img, draw = draw_kettle(t, boil=True, drops=later, vapour=later)
     _badge(draw, 300, "ROOM FOR VAPOUR", COLD)
-    draw.text((470, 700), "vapour space", font=get_font(44,True), fill=GREY, anchor="mm")
+    draw.text((530, 712), "vapour space", font=get_font(44,True), fill=GREY, anchor="mm")
     draw.text((W//2, 1270), "Bundle low, under the liquid", font=get_font(50,True), fill=WHITE, anchor="mm")
     if later:
         draw.text((W//2, 1350), "Drops fall back · only vapour leaves", font=get_font(46,True),
@@ -703,8 +703,8 @@ def render_d(t, m, dur):
         u = (t-m[1])*0.8 % 1.0                       # liquid spilling over into the pocket
         sx, sy = WEIR_X1 + 4 + 40*u, LIQ_Y + (POCKET_Y-LIQ_Y)*u*u
         draw.ellipse([sx-8, sy-8, sx+8, sy+8], fill=COLD)
-        draw.line([(LIQ_OUT_NOZ, 1185), (LIQ_OUT_NOZ, 1230)], fill=COLD, width=8)
-        draw.polygon([(LIQ_OUT_NOZ-16, 1225), (LIQ_OUT_NOZ+16, 1225), (LIQ_OUT_NOZ, 1250)], fill=COLD)
+        draw.line([(LIQ_OUT_NOZ, 1200), (LIQ_OUT_NOZ, 1236)], fill=COLD, width=8)
+        draw.polygon([(LIQ_OUT_NOZ-16, 1232), (LIQ_OUT_NOZ+16, 1232), (LIQ_OUT_NOZ, 1256)], fill=COLD)
         draw.text((W//2, 1350), "Spills over, leaves from the bottom", font=get_font(46,True),
                   fill=COLD, anchor="mm")
     return img
