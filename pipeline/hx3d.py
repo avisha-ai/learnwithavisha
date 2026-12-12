@@ -3,7 +3,10 @@ LearnWithAvisha · 3D shell-and-tube exchanger panel ("what it looks like in the
 
 Renders the right-hand panel of the widescreen side-by-side format with PyVista
 (free, open source, runs offline). Same colour language as the 2D episodes:
-red → orange = hot tube side cooling down, blue → light blue = cold shell side warming up.
+orange → amber = hot tube side cooling down, blue-teal → pale blue = cold shell side warming up.
+Light studio look from EP05 (palette.py): oat backdrop and floor, brushed steel shell and
+plates, copper heads and tubes, PBR materials with a key + fill light and soft ambient
+occlusion. Each extra falls back quietly if the VTK build can't do it (PBR → Phong).
 
 Geometry matches the 2D illustration in the episode pipelines: hot fluid enters the
 left channel head (top) and leaves the right head (bottom), single tube pass; the
@@ -21,7 +24,7 @@ Options: --mode counter|parallel  --flip-at SECONDS (parallel → counter)  --fo
 Install (once):  .venv/bin/pip install pyvista
 """
 
-import argparse, math, shutil, subprocess, sys
+import argparse, math, os, shutil, subprocess, sys
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +34,8 @@ try:
 except ImportError:
     sys.exit("pyvista not found — run:\n  .venv/bin/pip install pyvista")
 
+import palette as pal
+
 ROOT = Path(__file__).resolve().parent.parent
 _MAMBA_BIN = ROOT / ".micromamba/root/envs/manim/bin"
 FFMPEG = shutil.which("ffmpeg") or str(_MAMBA_BIN / "ffmpeg")
@@ -39,27 +44,56 @@ FFMPEG = shutil.which("ffmpeg") or str(_MAMBA_BIN / "ffmpeg")
 PANEL_W, PANEL_H = 960, 1080      # right half of the 1920x1080 frame
 FPS = 30
 FOUL_FADE = 3.5        # seconds for clean tubes to turn fouled after --foul-at
+CLEAN_FADE = 2.0       # EP04: seconds for the tube-side deposit to clear after clean_at
+# EP04 (clean_at): status lines name the tube side instead of U (no numbers on the 3D)
+TUBE_DIRTY_TXT = "Dirty fluid: inside the tubes"
+TUBE_FOULED_TXT = "Deposit builds up inside the tubes"
+TUBE_CLEAN_TXT = "Straight tubes: brushed or jetted clean"
 BAFFLE_FADE = 1.0      # seconds for the baffles to fade in / out at a --baffles-at switch
 # baffle episodes (--baffles-at / switches) draw the baffles as solid plates so they read from the
 # camera even near edge-on; EP01/EP02 (no baffle option) keep the old faint discs
-BAFFLE_PLATE, BAFFLE_EDGE = (205, 214, 226), (62, 70, 84)   # light steel plate, dark outline
+BAFFLE_PLATE, BAFFLE_EDGE = pal.STEEL_HI, pal.STEEL_EDGE    # light steel plate, dark outline
 BAFFLE_OPACITY, BAFFLE_T = 0.92, 0.08                       # near-opaque, plate thickness
 SHELL_OPACITY, SHELL_OPACITY_BAFFLES = 0.22, 0.12           # shell more see-through with plates
 COLD_SLOW = 0.035      # shell-side particle speed with no baffles (straight, slow flow)
 SUPERSAMPLE = 2         # render at 2x the output size, scale down (Lanczos) for sharp edges
 
 # colours shared with the 2D pipelines
-BG = (18, 20, 28)
-HOT, HOT_OUT = (235, 70, 60), (255, 190, 80)
-COLD, COLD_OUT = (70, 140, 240), (160, 205, 255)
-METAL, HEAD_METAL, SHEET_METAL = (118, 124, 136), (128, 104, 104), (165, 170, 180)
-TUBE, DEPOSIT = (200, 205, 215), (105, 72, 45)   # dark deposit so the hot particles stand out
+BG = pal.BACKDROP
+HOT, HOT_OUT = pal.HOT, pal.HOT_OUT
+COLD, COLD_OUT = pal.COLD, pal.COLD_OUT
+HOT_LABEL, HOT_OUT_LABEL = pal.HOT_INK, pal.HOT_INK      # nozzle labels: text-safe on the oat
+COLD_LABEL, COLD_OUT_LABEL = pal.COLD_INK, pal.COLD_INK
+METAL, HEAD_METAL, SHEET_METAL = pal.STEEL, pal.COPPER, pal.STEEL_HI   # shell, heads, tubesheets
+# Living Plant look (7 Dec 2026): steel channel heads, bolted girth flanges, saddle supports,
+# copper only for the tube bundle and the tube-side pipework
+LIVING_LOOK = True
+HEAD_BODY = pal.STEEL if LIVING_LOOK else HEAD_METAL
+BOLT = pal.STEEL_EDGE
+FLANGE_R, FLANGE_W, N_BOLTS = 1.14, 0.16, 20
+SADDLE_XS = (-1.2, 1.2)
+TUBE, DEPOSIT = pal.COPPER_HI, pal.DEPOSIT   # dark deposit so the hot particles stand out
 TUBE_OPACITY, DEPOSIT_OPACITY = 0.30, 0.25
+if LIVING_LOOK:
+    # 12 Dec 2026: pale copper at 0.30 and steel at 0.12 almost vanish on the oat backdrop;
+    # deeper copper and a firmer shell so the bundle and the shell read in the plant view
+    TUBE, TUBE_OPACITY, DEPOSIT_OPACITY = pal.COPPER, 0.55, 0.45
+    SHELL_OPACITY, SHELL_OPACITY_BAFFLES = 0.28, 0.22
+# Depth peeling drops every see-through part (shell, tubes, plates, deposit) on the render
+# robot's software GL (Linux, Mesa under Xvfb: EP04 run 47757491876 showed only the opaque
+# parts). Keep it on the Mac, off on Linux; LWA_DEPTH_PEEL=1 / 0 overrides.
+DEPTH_PEEL = os.environ.get("LWA_DEPTH_PEEL", "0" if sys.platform.startswith("linux") else "1") == "1"
 # fouling made visible: a brown sheath on every tube plus collars where the tubes meet the
 # tubesheets, both much thicker than the real 0.08 mm (the panel says so)
-SCALE_COLOUR, SCALE_OPACITY = (160, 100, 55), 0.80
+SCALE_COLOUR, SCALE_OPACITY = pal.DEPOSIT, 0.80
 SCALE_R, COLLAR_R, COLLAR_W = 0.105, 0.1225, 0.12   # 1.5x and 1.75x TUBE_R (0.07)
-DEPOSIT_TXT = (230, 170, 100)                     # same as the 2D's deposit labels
+DEPOSIT_TXT = pal.DEPOSIT_INK                     # same as the 2D's deposit labels
+FLOOR_Z = -1.75                                    # floor plane just below the bottom flanges (R + 0.75)
+# v1.1 (2 Dec test render): PBR without an environment map rendered the copper near-black and
+# hid the see-through shell and tubes; the big floor read as a dark grey slab with a horizon.
+# So: Phong with the default light kit (as before) on the oat gradient, no floor, no SSAO/shadows.
+USE_PBR, USE_SSAO, USE_SHADOWS = False, False, False  # each falls back quietly if unsupported
+USE_FLOOR, CUSTOM_LIGHTS = False, False
 # fouling status lines: (text, ASCII fallback when no font file with ≈ and − is found)
 CLEAN_TXT = ("CLEAN · U = 500 W/m²K", "CLEAN - U = 500 W/m2K")
 FOULED_TXT = ("FOULED · U ≈ 417 W/m²K (−17%)", "FOULED - U ~ 417 W/m2K (-17%)")
@@ -68,7 +102,7 @@ FONT_FILES = {False: ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
                       "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf"),
               True: ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
                      "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/Library/Fonts/Arial Bold.ttf")}
-WHITE, GREY = (255, 255, 255), (185, 190, 200)
+WHITE, GREY = pal.INK, pal.MUTED      # names kept from the dark look: main text, quiet text
 
 # geometry (arbitrary units; x = exchanger axis, z = up)
 L = 6.0                  # shell length, tubesheet to tubesheet
@@ -82,6 +116,54 @@ X0, X1 = -L / 2, L / 2
 
 def rgb(c):
     return tuple(v / 255 for v in c)
+
+# ── look: materials, lights, floor ───────────────────────────────────────────
+_PHONG = {"steel": dict(specular=0.5, specular_power=20),
+          "copper": dict(specular=0.6, specular_power=30),
+          "matte": dict(specular=0.05, ambient=0.25)}
+_PBR = {"steel": pal.STEEL_FINISH, "copper": pal.COPPER_FINISH, "matte": pal.MATTE_FINISH}
+
+def add_part(p, mesh, finish, **kw):
+    """add_mesh with a PBR finish (steel / copper / matte); Phong with the same colour if PBR
+    isn't available. Extra keywords (color, opacity, ...) pass straight through."""
+    global USE_PBR
+    kw.setdefault("smooth_shading", True)
+    if USE_PBR:
+        try:
+            return p.add_mesh(mesh, pbr=True, **_PBR[finish], **kw)
+        except Exception:
+            USE_PBR = False
+    return p.add_mesh(mesh, **_PHONG[finish], **kw)
+
+def setup_look(p, depth_peeling):
+    """Soft key light from the upper left, a cool fill, warm rim; floor plane; SSAO and soft
+    shadows when the scene allows (both clash with depth peeling, so baffle episodes skip them)."""
+    try:
+        p.set_background(rgb(pal.BACKDROP_LOW), top=rgb(pal.BACKDROP))   # gentle vertical fade
+    except Exception:
+        p.set_background(rgb(BG))
+    if CUSTOM_LIGHTS:
+        p.remove_all_lights()
+        for pos, inten, col in [((-7, -9, 11), 0.95, (1.0, 0.97, 0.92)),    # key: warm window light
+                                ((9, -5, 3), 0.40, (0.90, 0.95, 1.0)),      # fill: cool, low
+                                ((2, 10, 6), 0.25, (1.0, 0.95, 0.90))]:     # rim from behind
+            p.add_light(pv.Light(position=pos, focal_point=(0, 0, 0), intensity=inten, color=col,
+                                 light_type="scene light"))
+    if USE_FLOOR:
+        floor = pv.Plane(center=(0, 0, FLOOR_Z), direction=(0, 0, 1), i_size=40, j_size=40)
+        add_part(p, floor, "matte", color=rgb(pal.FLOOR))
+    if depth_peeling:
+        return
+    if USE_SSAO:
+        try:
+            p.enable_ssao(radius=0.6, bias=0.01, kernel_size=128, blur=True)
+        except Exception:
+            pass
+    if USE_SHADOWS:
+        try:
+            p.enable_shadows()
+        except Exception:
+            pass
 
 # ── equipment ────────────────────────────────────────────────────────────────
 def tube_centres(pitch=0.27, limit=R - 0.22):
@@ -135,32 +217,48 @@ class Exchanger:
         """deposit: build the brown scale (sheaths + collars) that set_fouling fades in.
         bold_baffles: solid light-steel baffle plates with a dark edge (baffle episodes)."""
         p = self.p = plotter
-        metal = dict(smooth_shading=True, specular=0.5, specular_power=20)
         # shell: see-through so the bundle and the flow inside are visible
-        p.add_mesh(pv.Cylinder(center=(0, 0, 0), direction=(1, 0, 0), radius=R, height=L,
-                               resolution=96, capping=False),
-                   color=rgb(METAL), opacity=SHELL_OPACITY_BAFFLES if bold_baffles else SHELL_OPACITY,
-                   **metal)
-        # channel heads (bonnets): barrel + domed end, opaque
+        add_part(p, pv.Cylinder(center=(0, 0, 0), direction=(1, 0, 0), radius=R, height=L,
+                                resolution=96, capping=False), "steel",
+                 color=rgb(METAL), opacity=SHELL_OPACITY_BAFFLES if bold_baffles else SHELL_OPACITY)
+        # channel heads (bonnets): barrel + domed end, opaque copper
         for sx in (-1, 1):
             xc = sx * (L / 2 + HEAD_L / 2)
-            p.add_mesh(pv.Cylinder(center=(xc, 0, 0), direction=(1, 0, 0), radius=R,
-                                   height=HEAD_L, resolution=96), color=rgb(HEAD_METAL), **metal)
+            head_finish = "steel" if LIVING_LOOK else "copper"
+            add_part(p, pv.Cylinder(center=(xc, 0, 0), direction=(1, 0, 0), radius=R,
+                                    height=HEAD_L, resolution=96), head_finish, color=rgb(HEAD_BODY))
             dome = pv.Sphere(radius=1.0, center=(0, 0, 0), theta_resolution=64, phi_resolution=64)
             dome = dome.scale([0.45, R, R], inplace=False).translate((sx * (L / 2 + HEAD_L), 0, 0),
                                                                      inplace=False)
-            p.add_mesh(dome, color=rgb(HEAD_METAL), **metal)
+            add_part(p, dome, head_finish, color=rgb(HEAD_BODY))
+        if LIVING_LOOK:
+            # bolted girth flanges where the heads meet the shell
+            for x in (X0, X1):
+                add_part(p, pv.Cylinder(center=(x, 0, 0), direction=(1, 0, 0), radius=R * FLANGE_R,
+                                        height=FLANGE_W, resolution=96), "steel", color=rgb(SHEET_METAL))
+                angs = np.linspace(0, 2 * np.pi, N_BOLTS, endpoint=False)
+                bolts = pv.MultiBlock([pv.Cylinder(center=(x, R * 1.08 * np.cos(a), R * 1.08 * np.sin(a)),
+                                                   direction=(1, 0, 0), radius=0.035,
+                                                   height=FLANGE_W + 0.1, resolution=12)
+                                       for a in angs]).combine()
+                add_part(p, bolts, "steel", color=rgb(BOLT))
+            # saddle supports on base plates, under the shell between the shell nozzles
+            for x in SADDLE_XS:
+                add_part(p, pv.Box(bounds=(x - 0.12, x + 0.12, -0.6, 0.6, -R - 0.55, -R * 0.9)),
+                         "steel", color=rgb(METAL))
+                add_part(p, pv.Box(bounds=(x - 0.3, x + 0.3, -0.75, 0.75, -R - 0.62, -R - 0.55)),
+                         "steel", color=rgb(pal.STEEL_LO))
         # tubesheets
         for x in (X0, X1):
-            p.add_mesh(pv.Cylinder(center=(x, 0, 0), direction=(1, 0, 0), radius=R * 1.08,
-                                   height=0.08, resolution=96), color=rgb(SHEET_METAL), **metal)
+            add_part(p, pv.Cylinder(center=(x, 0, 0), direction=(1, 0, 0), radius=R * 1.08,
+                                    height=0.08, resolution=96), "steel", color=rgb(SHEET_METAL))
         # tube bundle
         self.tubes = tube_centres()
         bundle = pv.MultiBlock([pv.Cylinder(center=(0, y, z), direction=(1, 0, 0), radius=TUBE_R,
                                             height=L, resolution=24, capping=False)
                                 for y, z in self.tubes]).combine()
         # fouled tubes stay brown but see-through enough for the hot fluid inside to read
-        self.bundle = p.add_mesh(bundle, color=rgb(TUBE), opacity=TUBE_OPACITY, smooth_shading=True)
+        self.bundle = add_part(p, bundle, "copper", color=rgb(TUBE), opacity=TUBE_OPACITY)
         self.deposit = None
         if deposit:
             scale = [pv.Cylinder(center=(0, y, z), direction=(1, 0, 0), radius=SCALE_R,
@@ -170,17 +268,16 @@ class Exchanger:
             for x in (X0 + 0.04 + COLLAR_W / 2, X1 - 0.04 - COLLAR_W / 2):
                 scale += [pv.Cylinder(center=(x, y, z), direction=(1, 0, 0), radius=COLLAR_R,
                                       height=COLLAR_W, resolution=24) for y, z in self.tubes]
-            self.deposit = p.add_mesh(pv.MultiBlock(scale).combine(), color=rgb(SCALE_COLOUR),
-                                      opacity=SCALE_OPACITY, smooth_shading=True, specular=0.05,
-                                      ambient=0.25)
+            self.deposit = add_part(p, pv.MultiBlock(scale).combine(), "matte",
+                                    color=rgb(SCALE_COLOUR), opacity=SCALE_OPACITY)
         self.set_fouling(1.0 if fouling else 0.0)
         # segmental baffles, windows alternating top / bottom
         self.bold_baffles = bold_baffles
         self.baffle_edges = []
         if bold_baffles:
             lw = max(2, round(3 * p.window_size[1] / PANEL_H))
-            self.baffles = [p.add_mesh(baffle_plate(x, top_cut=(i % 2 == 0)), color=rgb(BAFFLE_PLATE),
-                                       opacity=BAFFLE_OPACITY, ambient=0.35, diffuse=0.7, specular=0.2)
+            self.baffles = [add_part(p, baffle_plate(x, top_cut=(i % 2 == 0)), "steel",
+                                     color=rgb(BAFFLE_PLATE), opacity=BAFFLE_OPACITY, smooth_shading=False)
                             for i, x in enumerate(BAFFLE_XS)]
             self.baffle_edges = [p.add_mesh(baffle_outline(x, top_cut=(i % 2 == 0)),
                                             color=rgb(BAFFLE_EDGE), line_width=lw)
@@ -196,8 +293,8 @@ class Exchanger:
                                   ("shell_r", SHELL_NOZ_X[1], True, False),
                                   ("shell_l", SHELL_NOZ_X[0], False, False)]:
             pipe, flange, end = nozzle(x, top, head)
-            p.add_mesh(pipe, color=rgb(HEAD_METAL if head else METAL), **metal)
-            p.add_mesh(flange, color=rgb(SHEET_METAL), **metal)
+            add_part(p, pipe, "copper" if head else "steel", color=rgb(HEAD_METAL if head else METAL))
+            add_part(p, flange, "steel", color=rgb(SHEET_METAL))
             self.ends[key] = end
 
     def set_fouling(self, k):
@@ -304,8 +401,8 @@ def _labels(plotter, ends, counter, size, temps=None):
     if temps:
         names = [f"{n}\n{v}°C" for n, v in zip(names, temps)]
     actors = []
-    for key, text, col in [("hot_in", names[0], HOT), ("hot_out", names[1], HOT_OUT),
-                           (cold_in, names[2], COLD), (cold_out, names[3], COLD_OUT)]:
+    for key, text, col in [("hot_in", names[0], HOT_LABEL), ("hot_out", names[1], HOT_OUT_LABEL),
+                           (cold_in, names[2], COLD_LABEL), (cold_out, names[3], COLD_OUT_LABEL)]:
         actors.append(plotter.add_point_labels([ends[key]], [text], font_size=size, bold=True,
                                                text_color=rgb(col), shape=None, show_points=False,
                                                justification_horizontal="center",
@@ -356,7 +453,10 @@ def fouling_at(state, t):
     """0 = clean, 1 = fouled, at time t."""
     if state["foul_at"] is None:
         return 1.0 if state["fouling"] else 0.0
-    return min(1.0, max(0.0, (t - state["foul_at"]) / FOUL_FADE))
+    k = min(1.0, max(0.0, (t - state["foul_at"]) / FOUL_FADE))
+    if state.get("clean_at") is not None and t >= state["clean_at"]:   # EP04 cleaning moment
+        k *= 1 - min(1.0, (t - state["clean_at"]) / CLEAN_FADE)
+    return k
 
 def baffle_events(baffles_at):
     """baffles_at: None (baffles always there, EP01/EP02), a time (none until then, then they
@@ -383,9 +483,12 @@ def baffles_k(state, t):
 BAFFLES_TXT = ("Baffles: zig-zag across the tubes", "Baffles: zig-zag across the tubes")
 NO_BAFFLES_TXT = ("No baffles: straight along the tubes, slow", "No baffles: straight along the tubes, slow")
 
-def build(size, fouling, mode, flip_at, foul_at=None, temps=None, duration=30.0, baffles_at=None):
+def build(size, fouling, mode, flip_at, foul_at=None, temps=None, duration=30.0, baffles_at=None,
+          clean_at=None):
     """temps: dict(hot_in, cold_in, outlets=[(t, hot out, cold out), ...]) for the nozzle labels.
-    baffles_at: see baffle_events (None = baffles always there, as before)."""
+    baffles_at: see baffle_events (None = baffles always there, as before).
+    clean_at: EP04, with foul_at: the tube-side deposit clears from this time (s) and the status
+    line names the tube side instead of U (None = EP01–EP03 unchanged)."""
     # everything is laid out from the render size, so text and particles look the same at any size
     w, h = size[0] * SUPERSAMPLE, size[1] * SUPERSAMPLE
     p = pv.Plotter(off_screen=True, window_size=(w, h))
@@ -396,11 +499,12 @@ def build(size, fouling, mode, flip_at, foul_at=None, temps=None, duration=30.0,
         except Exception:
             pass
     bold = baffle_events(baffles_at) is not None
-    if bold:
+    if bold and DEPTH_PEEL:
         try:                          # correct see-through ordering of plates, tubes and shell
             p.enable_depth_peeling()
         except Exception:
             pass
+    setup_look(p, depth_peeling=bold and DEPTH_PEEL)
     ex = Exchanger(p, fouling=fouling, deposit=fouling or foul_at is not None, bold_baffles=bold)
     flow = Flow(p, ex.tubes, point_size=max(4, round(12 * h / PANEL_H)), bold=bold)
     fs = max(12, int(h / 40))
@@ -436,7 +540,8 @@ def build(size, fouling, mode, flip_at, foul_at=None, temps=None, duration=30.0,
     state = dict(p=p, ex=ex, flow=flow, labels=labels, caption=caption, temps=temps,
                  duration=duration, mode=mode, flip_at=flip_at,
                  fouling=fouling or foul_at is not None, foul_at=foul_at, status=status, note=note,
-                 unicode_ok=unicode_ok, baffles=baffle_events(baffles_at), bstatus=bstatus)
+                 unicode_ok=unicode_ok, baffles=baffle_events(baffles_at), bstatus=bstatus,
+                 clean_at=clean_at)
     return state
 
 def _font_file(actor, bold):
@@ -451,6 +556,12 @@ def _font_file(actor, bold):
 
 def status_at(state, t):
     """(text, colour, fouled) for the clean / fouled status line at time t."""
+    if state.get("clean_at") is not None:          # EP04: dirty fluid → deposit → cleaned
+        if t >= state["clean_at"]:
+            return TUBE_CLEAN_TXT, WHITE, False
+        if t >= state["foul_at"]:
+            return TUBE_FOULED_TXT, DEPOSIT_TXT, True
+        return TUBE_DIRTY_TXT, WHITE, False
     fouled = state["foul_at"] is None or t >= state["foul_at"]
     text = (FOULED_TXT if fouled else CLEAN_TXT)[0 if state["unicode_ok"] else 1]
     return text, (DEPOSIT_TXT if fouled else WHITE), fouled
@@ -491,7 +602,7 @@ def frame_at(state, t, dt):
     if state.get("bstatus") is not None:
         # the line names the state being shown: switches as soon as the fade passes half way
         state["bstatus"].SetInput((BAFFLES_TXT if bk >= 0.5 else NO_BAFFLES_TXT)[0])
-        state["bstatus"].GetTextProperty().SetColor(rgb(WHITE if bk >= 0.5 else COLD_OUT))
+        state["bstatus"].GetTextProperty().SetColor(rgb(WHITE if bk >= 0.5 else COLD_LABEL))
     state["caption"].SetInput(caption_text(state, t))
     if state["status"] is not None:
         text, col, fouled = status_at(state, t)
@@ -505,8 +616,9 @@ def frame_at(state, t, dt):
 
 # ── output ───────────────────────────────────────────────────────────────────
 def render_video(out, duration, size=(PANEL_W, PANEL_H), fps=FPS, fouling=False,
-                 mode="counter", flip_at=None, foul_at=None, temps=None, baffles_at=None):
-    state = build(size, fouling, mode, flip_at, foul_at, temps, duration, baffles_at)
+                 mode="counter", flip_at=None, foul_at=None, temps=None, baffles_at=None,
+                 clean_at=None):
+    state = build(size, fouling, mode, flip_at, foul_at, temps, duration, baffles_at, clean_at)
     n = int(math.ceil(duration * fps))
     first = frame_at(state, 0.0, 0.0)
     fh, fw = first.shape[:2]

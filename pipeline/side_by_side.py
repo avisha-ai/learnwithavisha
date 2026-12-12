@@ -30,11 +30,11 @@ LEFT_TOP = 56                       # band above the 2D for ON PAPER, clear of t
 LEFT_H = FRAME_H - LEFT_TOP         # 2D episode (1080x1920) scaled to 576x1024 below the band
 LEFT_W = round(LEFT_H * 1080 / 1920 / 2) * 2
 LEFT_X = (HALF_W - LEFT_W) // 2     # centred in the left half
-LEFT_BG = "0x%02x%02x%02x" % hx3d.BG   # same dark as the 3D side and the 2D episode itself
+LEFT_BG = "0x%02x%02x%02x" % hx3d.BG   # same oat as the 3D side and the 2D episode itself
 RIGHT_X = HALF_W
 RIGHT_W, RIGHT_H = hx3d.PANEL_W, hx3d.PANEL_H
 assert (RIGHT_W, RIGHT_H) == (HALF_W, FRAME_H), "hx3d.PANEL_W/H must fill the right half"
-DIVIDER_W, DIVIDER_COLOUR = 3, "0x3A4050"   # vertical partition centred on x = 960
+DIVIDER_W, DIVIDER_COLOUR = 3, "0x%02X%02X%02X" % hx3d.pal.CARD_EDGE   # vertical partition centred on x = 960
 TITLE_FADE = 0.5                            # ON PAPER fades in over this long (s)
 TITLE_RAISE, TITLE_SCALE = 20, 0.9          # ON PAPER sits 20 px higher, 10% smaller than IN THE PLANT
 PANEL_FADE = 0.0                            # 3D panel fade-in (s); 0 = visible from the first frame,
@@ -73,12 +73,13 @@ def compose(left, right, title, out, duration, title_from=0.0):
     return Path(out)
 
 def make_wide(video, fouling=False, mode="counter", flip_at=None, draft=False, foul_at=None,
-              title_from=0.0, temps=None, baffles_at=None):
+              title_from=0.0, temps=None, baffles_at=None, clean_at=None):
     """foul_at: 3D tubes start clean and fade to fouled from this time (s); implies fouling.
     title_from: when ON PAPER appears (the end of the 2D's title scene).
     temps: dict(hot_in, cold_in, outlets=[(t, hot out, cold out)]) for the 3D nozzle labels,
     taken from what the 2D shows (see outlet_timeline in the episode pipeline).
-    baffles_at: 3D baffles shown / hidden over time (see hx3d.baffle_events); None = always there."""
+    baffles_at: 3D baffles shown / hidden over time (see hx3d.baffle_events); None = always there.
+    clean_at: EP04, with foul_at: the tube-side deposit clears from this time (see hx3d.build)."""
     video = Path(video)
     dur = duration_of(video)
     stem = video.stem.removesuffix("_captioned").removesuffix("_master")
@@ -88,7 +89,7 @@ def make_wide(video, fouling=False, mode="counter", flip_at=None, draft=False, f
     print(f"  3D panel for {video.name} ({dur:.1f}s)…")
     size = (RIGHT_W // 2, RIGHT_H // 2) if draft else (RIGHT_W, RIGHT_H)
     hx3d.render_video(panel, dur, size, 15 if draft else hx3d.FPS, fouling, mode, flip_at, foul_at,
-                      temps, baffles_at=baffles_at)
+                      temps, baffles_at=baffles_at, clean_at=clean_at)
     hx3d.render_title_png("ON PAPER", title, (HALF_W, FRAME_H), TITLE_RAISE, TITLE_SCALE)
     compose(video, panel, title, out, dur, title_from)
     print(f"  wide: {out}")
