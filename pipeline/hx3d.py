@@ -598,8 +598,8 @@ KETTLE_NAMES = [("hot_in", "STEAM IN", HOT_LABEL), ("hot_out", "CONDENSATE", HOT
                 ("liq_in", "LIQUID IN", COLD_LABEL), ("liq_out", "LIQUID OUT", COLD_OUT_LABEL),
                 ("vap_out", "VAPOUR OUT", COLD_LABEL)]
 
-KETTLE_LABEL_SHIFT = {"liq_out": (0.9, 0.0, -0.1),   # clear of its own nozzle and the saddle
-                      "hot_in": (-0.3, 0.0, 0.35)}   # sat on its pipe at ~50 s (camera swing)
+KETTLE_LABEL_SHIFT = {"liq_out": (1.4, 0.0, -0.35),   # clear of its nozzle, the saddle and the shell edge
+                      "hot_in": (-0.9, 0.0, 0.5)}     # 12 Dec run 48984331854: still touched its pipe at ~50 s
 
 def _kettle_labels(plotter, ends, size):
     def at(key):
