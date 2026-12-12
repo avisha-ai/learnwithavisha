@@ -61,7 +61,8 @@ Rules:
 Standard relations to keep exactly right (thin plane wall; for tubes, refer every term to the same area):
 - Resistances in series: 1/U = 1/hₒ + R_f,o + x_w/k_w + R_f,i + 1/hᵢ. Fouling factors R_f are resistances in m²·K/W added directly; they are never divided by a conductivity.
 - Duty: Q = U·A·ΔT_lm, with ΔT_lm = (ΔT₁ − ΔT₂) / ln(ΔT₁/ΔT₂) from the end temperature differences.
-- Learn with Avisha Episode 02 example: clean total resistance 0.0020 m²·K/W (U = 500 W/m²·K); a 0.08 mm deposit adds about 0.0004 m²·K/W, so U falls to about 417 W/m²·K (about 17% lower) and the exchanger moves about 6% less heat.`;
+- Learn with Avisha Episode 02 example: clean total resistance 0.0020 m²·K/W (U = 500 W/m²·K); a 0.08 mm deposit adds about 0.0004 m²·K/W, so U falls to about 417 W/m²·K (about 17% lower) and the exchanger moves about 6% less heat.
+- Baffle spacing and shell-side pressure drop (Kern method, as in Learn with Avisha Episode 03): ΔP ∝ f·G_s²·(N_b + 1)·D_s. Halving the baffle spacing B halves the cross-flow area, so the shell-side mass velocity G_s doubles (velocity² about 4×), and the number of cross passes N_b + 1 = L/B doubles (about 2×); the friction factor falls only slightly (f ∝ Re^−0.19, about 0.88×). Net: about 7× higher shell-side pressure drop (2² × 2 × 2^−0.19 ≈ 7.0), i.e. roughly 6–8×, never 2–3×. The shell-side h rises only about 1.5× (h ∝ Re^0.55, 2^0.55 ≈ 1.46).`;
 
 async function speak(text) {
   const base = process.env.KOKORO_SERVER_URL;
