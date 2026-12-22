@@ -18,13 +18,15 @@ CARD_EDGE    = (205, 192, 172)   # thin outline of cards and the side-by-side di
 RULE         = (196, 186, 170)   # hairlines, the cutaway window frame
 
 # ── metals ───────────────────────────────────────────────────────────────────
-STEEL_HI     = (232, 234, 235)   # brushed stainless: highlight band
-STEEL        = (178, 183, 188)   # brushed stainless: body (shell, plates, nozzles)
-STEEL_LO     = (108, 114, 121)   # brushed stainless: shadow side
-STEEL_EDGE   = (84, 89, 96)      # dark outline on steel parts (baffle edges, flange rims)
-COPPER_HI    = (226, 160, 116)   # copper highlight line
-COPPER       = (163, 88, 48)     # deep copper: pipes, tube bundle, channel heads
-COPPER_LO    = (104, 52, 28)     # copper shadow side
+# 12 Dec 2026 (stronger palette): steel, copper and liquid darkened / saturated so every
+# shape reads on the oat cream (>= 3:1) and every label passes 4.5:1; see contrast_check()
+STEEL_HI     = (176, 184, 192)   # brushed stainless: highlight band
+STEEL        = (118, 127, 137)   # brushed stainless: body (shell, plates, nozzles)
+STEEL_LO     = (72, 79, 88)   # brushed stainless: shadow side
+STEEL_EDGE   = (38, 42, 48)      # dark outline on steel parts (baffle edges, flange rims)
+COPPER_HI    = (204, 112, 52)   # copper highlight line
+COPPER       = (152, 66, 22)     # deep copper: pipes, tube bundle, channel heads
+COPPER_LO    = (92, 38, 12)     # copper shadow side
 
 # ── accent ───────────────────────────────────────────────────────────────────
 TEAL         = (16, 92, 90)      # spruce teal: accent, italic heading word, main tag (text-safe)
@@ -33,14 +35,14 @@ HILITE       = (138, 84, 0)      # emphasis rings and "look here" text (was YELL
 
 # ── flows (particles, arrows, lanes) ─────────────────────────────────────────
 HOT          = (208, 80, 28)     # hot side entering: warm orange
-HOT_OUT      = (240, 158, 70)    # hot side leaving (cooled): light amber
-COLD         = (30, 112, 160)    # cold side entering: cool blue-teal
-COLD_OUT     = (104, 176, 204)   # cold side leaving (warmed): pale blue-teal
-HOT_INK      = (160, 56, 14)     # hot labels and temperatures (text-safe)
-COLD_INK     = (20, 88, 132)     # cold labels and temperatures (text-safe)
-HOT_LANE     = (246, 216, 196)   # hot lane / tube bore fill in 2D (was the dark HOT_BG)
-COLD_LANE    = (208, 228, 234)   # cold lane / shell space fill in 2D (was the dark COLD_BG)
-FLOW_LINE    = (52, 132, 176)    # 2D shell-side path line
+HOT_OUT      = (222, 120, 20)    # hot side leaving (cooled): light amber
+COLD         = (12, 98, 168)    # cold side entering: cool blue-teal
+COLD_OUT     = (28, 138, 196)   # cold side leaving (warmed): pale blue-teal
+HOT_INK      = (146, 44, 6)     # hot labels and temperatures (text-safe)
+COLD_INK     = (10, 70, 120)     # cold labels and temperatures (text-safe)
+HOT_LANE     = (244, 200, 172)   # hot lane / tube bore fill in 2D (was the dark HOT_BG)
+COLD_LANE    = (178, 212, 232)   # cold lane / shell space fill in 2D (was the dark COLD_BG)
+FLOW_LINE    = (20, 104, 164)    # 2D shell-side path line
 
 # ── fouling ──────────────────────────────────────────────────────────────────
 DEPOSIT      = (118, 78, 44)     # deposit / scale on tubes (2D and 3D)
@@ -51,7 +53,7 @@ ALLOY_INK    = (128, 92, 16)     # costly alloy: text, badges and 2D tube fill (
 
 # ── text ─────────────────────────────────────────────────────────────────────
 INK          = (34, 31, 29)      # headings and body text (text-safe)
-MUTED        = (104, 97, 90)     # captions, notes, panel titles (text-safe)
+MUTED        = (84, 77, 70)     # captions, notes, panel titles (text-safe)
 
 # ── equipment tags (rounded pills, white text) ───────────────────────────────
 TAG_TEAL     = TEAL              # main equipment tag
@@ -90,3 +92,29 @@ def pastel(c, k=0.80):
 def pastel_ink(c, k=0.45):
     """Text on a pastel(c) pill: the same hue pulled towards INK so it stays readable."""
     return mix(c, INK, k)
+
+
+def contrast(a, b=BACKDROP):
+    """WCAG contrast ratio between two (R, G, B) colours."""
+    def lum(c):
+        v = [x / 255 for x in c]
+        v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+SHAPES = ("STEEL", "STEEL_LO", "STEEL_EDGE", "COPPER", "COPPER_LO", "HOT", "COLD", "COLD_OUT",
+          "FLOW_LINE", "DEPOSIT")
+TEXTS = ("INK", "MUTED", "TEAL", "HILITE", "HOT_INK", "COLD_INK", "DEPOSIT_INK")
+
+def contrast_check():
+    """Key colours vs the oat backdrop: shapes >= 3:1, text >= 4.5:1. Returns the failures."""
+    g = globals()
+    bad = [(n, round(contrast(g[n]), 2)) for n in SHAPES if contrast(g[n]) < 3.0]
+    bad += [(n, round(contrast(g[n]), 2)) for n in TEXTS if contrast(g[n]) < 4.5]
+    return bad
+
+if __name__ == "__main__":
+    for n in SHAPES + TEXTS:
+        print(f"{n:12s} {contrast(globals()[n]):5.2f}")
+    print("FAIL", contrast_check()) if contrast_check() else print("contrast OK")

@@ -179,9 +179,12 @@ def featured_html(ep):
     </div>'''
 
 
-def row_html(ep):
+def row_html(ep, featured=False):
     done = ep["status"] == "released"
-    if done:
+    if featured:     # the featured episode keeps its row: "Now showing" jumps to the player
+        right = (f'<a class="cs-watch cs-now" href="#featured-h" aria-label="Now showing: episode {E(ep["num"])}: '
+                 f'{E(ep["name"])}"><span class="cs-now-dot"></span>NOW SHOWING</a>')
+    elif done:
         payload = E(json.dumps(ep_payload(ep, False), ensure_ascii=False))
         right = f'<a class="cs-watch" href="{E(ep["video"]["mp4"])}" data-ep="{payload}" aria-label="Watch episode {E(ep["num"])}: {E(ep["name"])}">WATCH ▶</a>'
     else:
@@ -193,7 +196,7 @@ def row_html(ep):
             f'        {right}\n      </div>')
 
 
-def index_html(eps):
+def index_html(eps, feat=None):
     """Index rows, with the module heading (e.g. "The Heat Exchanger Files") above each series."""
     out, series = [], None
     for ep in eps:
@@ -201,7 +204,7 @@ def index_html(eps):
         if s and s != series:
             out.append(f'      <h3 class="cs-module">The {E(s)}</h3>')
         series = s
-        out.append(row_html(ep))
+        out.append(row_html(ep, ep is feat))
     return "\n".join(out)
 
 
@@ -232,7 +235,7 @@ def main():
     if not cands:
         sys.exit("no episode is released or dropping_soon — nothing to feature")
     feat = max(cands, key=lambda e: int(e["num"]))
-    rows = index_html([e for e in eps if e is not feat])
+    rows = index_html(eps, feat)   # 12 Dec: the featured episode has its row too
 
     out = (HERE / "template.html").read_text()
     for k, v in {"BASE_CSS": (HERE / "_base.css").read_text(), "FEATURED": featured_html(feat),
@@ -254,7 +257,7 @@ def main():
     for d in ("static", "media"):          # static/ → site root, media/ → /media/
         if (HERE / d).is_dir():
             shutil.copytree(HERE / d, PUBLIC if d == "static" else PUBLIC / d, dirs_exist_ok=True)
-    print(f"built {PUBLIC/'index.html'} · featured EP {feat['num']} ({feat['status']}) · {len(eps)-1} index rows")
+    print(f"built {PUBLIC/'index.html'} · featured EP {feat['num']} ({feat['status']}) · {len(eps)} index rows")
 
 
 if __name__ == "__main__":
