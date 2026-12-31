@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Tutor trial</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;max-width:620px;margin:48px auto;padding:0 20px;color:#222;background:#faf8f5}h1{font-size:26px}label{display:block;margin:20px 0 6px}input{font:inherit;padding:10px;width:100%;box-sizing:border-box;border:1px solid #888;border-radius:6px}button{font:inherit;padding:11px 20px;margin:16px 10px 0 0;border:1px solid #17635f;border-radius:6px;background:#17635f;color:#fff;cursor:pointer}button.alt{background:#fff;color:#17635f}button:disabled{opacity:.45;cursor:default}progress{width:100%;height:16px;margin-top:24px}</style></head><body>
+<h1>Tutor trial</h1><p>This asks the test tutor 30 questions in different ways and saves the answers. Keep this page open until it finishes. If it stops, press Start again and it carries on.</p>
+<label for="k">Trial password</label><input id="k" type="password" autocomplete="off">
+<button id="one">Try one question</button><button id="go">Start</button><button id="dl" class="alt" disabled>Download answers</button>
+<progress id="p" value="0"></progress><p id="s" role="status"></p><p id="a"></p>
+<script>
+const NV=[6,12,18,24,30],$=i=>document.getElementById(i),KEY='tutor-trial-v1';
+const jobs=[];for(let rep=1;rep<=3;rep++)for(const condition of ['note','rules','reason'])for(let n=1;n<=30;n++)if(condition!=='reason'||NV.includes(n))jobs.push({n,condition,rep});
+let x=20270101;const rnd=()=>(x=(x*1103515245+12345)%2147483648)/2147483648;for(let i=jobs.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[jobs[i],jobs[j]]=[jobs[j],jobs[i]]}
+const id=j=>[j.n,j.condition,j.rep].join('/');let rows=[];try{rows=JSON.parse(localStorage.getItem(KEY))||[]}catch{}
+const show=m=>{$('p').max=jobs.length;$('p').value=rows.length;$('dl').disabled=!rows.length;$('s').textContent=(m?m+' ':'')+rows.length+' of '+jobs.length+' answers saved.'};
+const wait=t=>new Promise(r=>setTimeout(r,t));
+async function ask(j,tries){let e;for(let t=0;t<tries;t++){try{const r=await fetch('/api/ask-trial',{method:'POST',headers:{'Content-Type':'application/json','x-trial-key':encodeURIComponent($('k').value)},body:JSON.stringify({n:j.n,condition:j.condition})});if(r.status===404)throw{stop:'The password was not accepted, or it has not been set up yet.'};const d=await r.json().catch(()=>({}));if(r.ok&&d.text)return d;e=d.error||('error '+r.status)}catch(q){if(q.stop)throw q;e=q.message}if(t<tries-1)await wait(3000*2**t)}throw{e}}
+const busy=b=>{$('go').disabled=$('one').disabled=b};
+$('one').onclick=async()=>{busy(true);show('Asking one question…');try{const d=await ask({n:1,condition:'rules'},1);$('a').textContent='It works. Answer: '+d.text;show('Test question done; it is not counted.')}catch(q){show(q.stop||'It did not work ('+q.e+').')}busy(false)};
+$('go').onclick=async()=>{busy(true);$('a').textContent='';let failed=0,row=0;const done=new Set(rows.map(id));for(const j of jobs){if(done.has(id(j)))continue;try{const d=await ask(j,5);rows.push({...j,type:['why','whatif','newnum','origin','stale','novalid'][(j.n-1)%6],at:new Date().toISOString(),...d});row=0;try{localStorage.setItem(KEY,JSON.stringify(rows))}catch{}show('Running.')}catch(q){if(q.stop){busy(false);return show(q.stop)}failed++;if(++row>=3){busy(false);return show('Stopped: the tutor is not answering ('+q.e+'). Press Start again later.')}}}
+busy(false);show(failed?failed+' questions had no answer. Press Start again.':'Finished. Press Download answers.')};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>JSON.stringify(r)).join('\n')+'\n']));a.download='tutor-trial-answers.jsonl';a.click()};
+show('');
+</script></body></html>
